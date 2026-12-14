@@ -1,0 +1,57 @@
+{
+  "morning": {
+    "sky": "#BFE3F7", "fog": "#CFE6F2", "fogNear": 26, "fogFar": 60,
+    "hemiSky": "#FFFFFF", "hemiGround": "#9FB2C8", "hemi": 1.25,
+    "sun": "#FFE2B8", "sunIntensity": 1.9, "sunDir": [-0.6, 1.0, 0.45],
+    "sidewalk": "#DCD6CC", "sidewalkAlt": "#D2CBC0", "median": "#CFC6B8", "curb": "#B9B2A6",
+    "road": "#4B505C", "lane": "#F2F2F2", "center": "#F0B400", "water": "#3A8FD6", "grass": "#8CC152",
+    "buildings": ["#F7C59F", "#EFEFD0", "#A8DADC", "#F4A261", "#E9C46A", "#B5E2C9", "#F6BD60"],
+    "accents": ["#E4572E", "#2E86AB", "#7DCE82", "#CC79A7"],
+    "trees": ["#5DAE4B", "#79C267", "#4E9A3E"],
+    "tall": false
+  },
+  "noon": {
+    "sky": "#9ED8FF", "fog": "#B9E2FA", "fogNear": 26, "fogFar": 62,
+    "hemiSky": "#FFFFFF", "hemiGround": "#A7B5C4", "hemi": 1.3,
+    "sun": "#FFFFFF", "sunIntensity": 2.1, "sunDir": [-0.3, 1.0, 0.25],
+    "sidewalk": "#D8D8D8", "sidewalkAlt": "#CDCDCD", "median": "#C4C4C4", "curb": "#AFAFAF",
+    "road": "#454A55", "lane": "#FFFFFF", "center": "#F0B400", "water": "#2F86D1", "grass": "#7CB342",
+    "buildings": ["#C9D6DF", "#F0EDE5", "#E3B23C", "#8FB9A8", "#D4A5A5", "#9BB1C8", "#EDE6DB"],
+    "accents": ["#D55E00", "#0072B2", "#009E73", "#CC79A7"],
+    "trees": ["#4CAF50", "#66BB6A", "#43A047"],
+    "tall": true
+  },
+  "sunset": {
+    "sky": "#FFB38A", "fog": "#F7A982", "fogNear": 24, "fogFar": 58,
+    "hemiSky": "#FFD6B0", "hemiGround": "#6B5B7A", "hemi": 1.05,
+    "sun": "#FF9E5E", "sunIntensity": 2.0, "sunDir": [-1.0, 0.55, 0.2],
+    "sidewalk": "#D9C3B0", "sidewalkAlt": "#CDB6A2", "median": "#C2AE9C", "curb": "#A8917F",
+    "road": "#41404F", "lane": "#FFF3E0", "center": "#FFB000", "water": "#4C78B0", "grass": "#9A9E4A",
+    "buildings": ["#E8A87C", "#C38D9E", "#E27D60", "#85A7C9", "#F3D2B3", "#B5838D"],
+    "accents": ["#F7B32B", "#3B5BA5", "#E4572E", "#41B3A3"],
+    "trees": ["#7C8C3A", "#909C46", "#6C7A30"],
+    "tall": true
+  },
+  "night": {
+    "sky": "#0B1026", "fog": "#0E1530", "fogNear": 18, "fogFar": 46,
+    "hemiSky": "#9AA8E6", "hemiGround": "#2A2440", "hemi": 0.85,
+    "sun": "#8FA8FF", "sunIntensity": 0.55, "sunDir": [0.4, 1.0, 0.3],
+    "sidewalk": "#5A5F70", "sidewalkAlt": "#545969", "median": "#4E5262", "curb": "#3E4252",
+    "road": "#22252E", "lane": "#C9D2E8", "center": "#C99A1E", "water": "#173A66", "grass": "#2F4A2A",
+    "buildings": ["#2E3550", "#3B2F4A", "#26364A", "#41395C", "#30304A"],
+    "accents": ["#FF2E88", "#00E5FF", "#B6FF00", "#FFB000"],
+    "trees": ["#2E5A3A", "#35663F", "#284F33"],
+    "tall": true
+  },
+  "dusk": {
+    "sky": "#C58BD8", "fog": "#B98BCB", "fogNear": 24, "fogFar": 58,
+    "hemiSky": "#F3D1FF", "hemiGround": "#4E4270", "hemi": 1.0,
+    "sun": "#FFB3C7", "sunIntensity": 1.6, "sunDir": [0.8, 0.7, 0.35],
+    "sidewalk": "#CDBFD6", "sidewalkAlt": "#C2B3CC", "median": "#B6A6C2", "curb": "#9A8AA8",
+    "road": "#3B3550", "lane": "#F4ECFF", "center": "#FFB000", "water": "#5267C2", "grass": "#6E9A5E",
+    "buildings": ["#9D8DF1", "#B8CDF8", "#F4B6C2", "#95B8D1", "#E6C3E8", "#7A6FBF"],
+    "accents": ["#FF6F91", "#00C2D1", "#FFC75F", "#845EC2"],
+    "trees": ["#4F8A5B", "#5E9E68", "#457A50"],
+    "tall": true
+  }
+}
