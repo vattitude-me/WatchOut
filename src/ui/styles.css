@@ -161,7 +161,7 @@ kbd {
 .roads i.on { background: var(--yellow); }
 .endless-score { font-size: 44px; font-weight: 900; color: var(--yellow); -webkit-text-stroke: 3px var(--navy); paint-order: stroke fill; }
 .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-.hud-status { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + 172px); left: max(14px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 8px; pointer-events: none !important; }
+.hud-status { position: absolute; top: calc(max(14px, env(safe-area-inset-top)) + 84px); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; pointer-events: none !important; }
 .status { width: 46px; height: 46px; border-radius: 50%; background: #fff; border: 3px solid var(--navy); display: grid; place-items: center; }
 .status.key { color: #9aa5b1; }
 .status.key.on { color: #b8860b; background: #fff4c2; animation: bump 0.5s; }
@@ -177,7 +177,8 @@ kbd {
 .btn.pu.empty { opacity: 0.55; }
 .badge { position: absolute; top: -6px; right: -6px; min-width: 24px; height: 24px; border-radius: 12px; background: var(--blue); color: #fff; font-size: 14px; display: grid; place-items: center; border: 2px solid #fff; padding: 0 5px; }
 
-.dpad { position: absolute; left: max(16px, env(safe-area-inset-left)); bottom: max(18px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(3, 62px); gap: 4px; }
+/* Right-handed layout: arrows (when switched on) sit under the right thumb, and the hint and power-ups move left. */
+.dpad { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 62px); grid-template-rows: repeat(3, 62px); gap: 4px; }
 .dpad button { font: inherit; border: 3px solid var(--navy); background: rgba(255,255,255,0.88); border-radius: 16px; color: var(--navy); display: grid; place-items: center; box-shadow: 0 4px 0 var(--navy); touch-action: none; }
 .dpad button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--navy); background: var(--yellow); }
 .dpad button svg { width: 30px; height: 30px; }
@@ -185,6 +186,16 @@ kbd {
 .dpad [data-dir="left"] { grid-column: 1; grid-row: 2; }
 .dpad [data-dir="right"] { grid-column: 3; grid-row: 2; }
 .dpad [data-dir="down"] { grid-column: 2; grid-row: 3; }
+
+.hud.dpad-on .hud-actions { right: auto; left: max(14px, env(safe-area-inset-left)); flex-direction: row-reverse; }
+
+/* Level twist banner: "Watch out for cows!" */
+.twist { position: absolute; left: 50%; top: 30%; transform: translate(-50%, 0); background: #fff; border: 3px solid var(--navy); border-radius: 18px; box-shadow: 0 6px 0 var(--navy); padding: 12px 20px; text-align: center; max-width: min(420px, 86vw); pointer-events: none !important; animation: twist 3.8s ease-in-out forwards; }
+.twist b { display: block; font-size: 26px; font-weight: 900; color: var(--navy); }
+.twist span { display: block; font-size: 16px; font-weight: 700; color: #3d4a5c; margin-top: 2px; }
+@keyframes twist { 0% { opacity: 0; transform: translate(-50%, 16px) scale(0.9); } 10% { opacity: 1; transform: translate(-50%, 0) scale(1.04); } 16%, 82% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -12px) scale(0.98); } }
+body.reduced-motion .twist { animation: twistFade 3.8s linear forwards !important; animation-duration: 3.8s !important; }
+@keyframes twistFade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 
 /* No-text tutorial: animated keys or a swiping hand. */
 .tutorial { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%); pointer-events: none !important; transition: opacity 0.4s; }
@@ -200,7 +211,9 @@ kbd {
 @keyframes swipeUp { 0% { transform: translateY(40px); opacity: 0; } 20% { opacity: 1; } 80% { transform: translateY(-50px); opacity: 1; } 100% { transform: translateY(-60px); opacity: 0; } }
 
 /* Overlays ----------------------------------------------------------------- */
-.screen.overlay { justify-content: center; background: rgba(11,16,38,0.5); backdrop-filter: blur(3px); }
+.screen.overlay { justify-content: flex-start; overflow-y: auto; background: rgba(11,16,38,0.5); backdrop-filter: blur(3px); }
+/* Auto margins centre the card, and still let it scroll when the screen is too short. */
+.screen.overlay > .panel { margin: auto 0; flex-shrink: 0; }
 .complete .big-stars { display: flex; justify-content: center; gap: 10px; }
 .big-stars i svg { width: 74px; height: 74px; color: #c9cfd8; }
 .big-stars i.on svg { color: var(--yellow); filter: drop-shadow(0 4px 0 var(--navy)); }
@@ -322,8 +335,31 @@ body.reduced-motion .float { animation: none !important; transform: translate(-5
   .map-extras { grid-template-columns: 1fr; }
   .menu .row .btn { flex-direction: column; gap: 2px; font-size: 15px; min-height: 64px; padding: 6px; }
 }
+/* Landscape phones: logo on the left, menu on the right. */
+@media (max-height: 560px) and (orientation: landscape) {
+  .screen.title { flex-direction: row; justify-content: center; align-items: center; gap: 5vw; }
+  .screen.title .topbar { position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right)); width: auto; }
+  .screen.title .logo { margin-top: 0; }
+  .screen.title .menu { width: min(400px, 52vw); margin-bottom: 0; gap: 8px; }
+  .screen.title .menu .btn.big { min-height: 54px; font-size: 22px; }
+  .screen.title .menu .row .btn { min-height: 46px; flex-direction: row; gap: 6px; }
+}
 @media (max-height: 560px) {
   .logo h1 { font-size: 64px; }
   .logo-sign svg { width: 60px; }
   .menu .btn.big { min-height: 58px; }
+  .dpad { grid-template-columns: repeat(3, 50px); grid-template-rows: repeat(3, 50px); }
+  .btn.round { width: 54px; height: 54px; }
+  .btn.hint { width: 62px; height: 62px; }
+  .twist { top: 24%; padding: 8px 16px; }
+  .panel { padding: 12px 18px; gap: 8px; }
+  .panel h2 { font-size: 22px; }
+  .big-stars i svg { width: 44px; height: 44px; }
+  .big-stars i:nth-child(2) svg { width: 54px; height: 54px; }
+  .stats > div { padding: 4px 6px; }
+  .stats b { font-size: 18px; }
+  .complete .btn.big { min-height: 50px; font-size: 20px; }
+  .complete .row .btn { min-height: 42px; }
+  .twist b { font-size: 20px; }
+  .twist span { font-size: 14px; }
 }

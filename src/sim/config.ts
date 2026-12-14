@@ -1,6 +1,8 @@
 // Typed access to gameConfig.json. All balancing numbers live in the JSON file.
 import raw from '../config/gameConfig.json';
-import type { VehicleType } from './types';
+import type { RoadTraffic, VehicleType } from './types';
+
+export interface AnimalTheme { speedFactor: number; gapFactor: number; mix: Partial<Record<VehicleType, number>>; colors: string[] }
 
 export interface MusicDef { bpm: number; root: number; scale: string; progression: number[]; lead: OscillatorType; swing: number }
 
@@ -53,7 +55,7 @@ export interface GameConfig {
   camera: { fov: number; height: number; distance: number; lookAhead: number; followLerp: number; portraitHeightBoost: number; portraitHalfWidth: number; peekPadding: number; shakeNearMiss: number; shakeHit: number };
   traffic: {
     maxSpeed: number; nearMissDistance: number; nearMissCooldown: number; hornDistance: number; hornCooldown: number;
-    vehicles: Record<Exclude<VehicleType, 'barge'>, { len: number; weight: number }>;
+    vehicles: Record<Exclude<VehicleType, 'barge' | 'train'>, { len: number; weight: number }>;
     carColors: string[]; sportsColors: string[]; busColors: string[]; truckColors: string[];
   };
   worlds: WorldDef[];
@@ -77,6 +79,13 @@ export interface GameConfig {
   collectibles: {
     heart: { points: number }; diamond: { points: number }; repeatPoints: number;
     diamondFromLevel: number; edgeColumns: number; endlessHeartChance: number;
+  };
+  roadThemes: {
+    fromLevel: number; cycle: RoadTraffic[]; share: number;
+    cows: AnimalTheme; deer: AnimalTheme;
+    train: { tracks: Range; speedFactor: number; minSpeed: number; cars: Range; locoLen: number; carLen: number; loop: number; warnSeconds: number; colors: string[] };
+    endless: Record<RoadTraffic, number>; endlessFrom: number;
+    intro: Record<Exclude<RoadTraffic, 'cars'>, { title: string; tip: string }>;
   };
   endless: { unlockLevel: number; startSpeed: number; speedPerScore: number; lanes: Range; lookAheadRows: number; keepBehindRows: number };
   daily: { baseLevel: number };

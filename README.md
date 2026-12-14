@@ -26,7 +26,7 @@ Built with Three.js, TypeScript and Vite. It ships as a static site with no back
 
 ## How to play
 
-Get from the start strip at the bottom to the finish gate at the top. Roads have lanes of traffic, and safe medians sit between roads. Each hop moves you one tile. A vehicle that touches you knocks you back to the last safe tile you stood on.
+Get from the start strip at the bottom to the finish gate at the top. Roads have lanes of traffic, and safe medians sit between roads. Each hop moves you one tile. Anything that touches you knocks you back to the last safe tile you stood on. Past the finish line, your character climbs a fire escape to the roof of the building ahead and plants a flag.
 
 - Each road you cross earns 1 point, once per run.
 - Finishing a level gives 1 to 3 stars. Three stars means no hits and a time at or under par. Two stars allows one hit and some extra time. Each new star is worth a bonus point.
@@ -48,6 +48,18 @@ Get from the start strip at the bottom to the finish gate at the top. Roads have
 Levels come from a seeded generator, so the same level number always builds the same layout.
 
 ![Level map](docs/map.jpg)
+
+### Cows, trains and deer
+
+From level 2, each level features one surprise on about half its roads, rotating so the next level is always different:
+
+| Kind | What changes |
+| --- | --- |
+| Cows | A dirt country lane. Cows walk slowly in tight herds and never stop for you. They moo when one is about to reach you. |
+| Trains | Railway tracks with a fast train on each. Crossing lights flash and a bell rings a couple of seconds before a train arrives. |
+| Deer | Deer bound across the road quickly, with wider gaps between them. |
+
+Level 1 and the levels that introduce a new mechanic keep ordinary cars, so the new idea gets your full attention. A short "Watch out for cows!" banner names the twist when a level starts. The Daily Challenge picks one of the three, and endless mode mixes them in as you go. All of them use the same deterministic traffic math as cars, so every level is still checked solvable.
 
 ### Puzzle mechanics
 
@@ -98,16 +110,18 @@ Spend points on skins (Kid, Robot, Chicken, Astronaut), hats, hop trails and cel
 ### Accessibility
 
 - A colour-blind setting swaps red and green signals for orange and blue from the Okabe-Ito palette.
-- A reduced-motion setting turns off camera shake and cuts particle effects.
+- A reduced-motion setting turns off camera shake, cuts particle effects and skips the rooftop climb.
 - Music and sound effects have separate volume sliders.
 - Every screen works with the keyboard alone.
 
 ## Controls
 
+- Touch: swipe in any direction, or tap to step forward. The first level shows a swiping hand.
+- On-screen arrows: off by default, because swiping is quicker. Settings can turn them on. They sit bottom right under the right thumb, and the hint and power-up buttons move to the left.
 - Keyboard: arrow keys or WASD to move. P or Esc pauses, R restarts, H opens hints, 1 uses Slow-Mo, 2 uses Shield, N goes to the next level.
 - Menus work from the keyboard too: arrow keys pick a button, Enter or Space presses it, Esc goes back. The main button is selected when a screen opens, so after a level clear Enter goes to the next level. Buttons show their keys on devices with a mouse.
-- Touch: swipe in any direction, or tap to step forward.
-- On-screen arrows: shown on touch screens by default. Settings can force them on or off.
+- After a level clear, any key or tap skips the rooftop climb and shows the results.
+- Phones work in portrait and landscape. In landscape the title screen puts the logo beside the menu, and the results card gets more compact.
 
 ## Run it locally
 
@@ -151,13 +165,14 @@ src/
     GameManager.ts         menus, runs, rewards, hints, power-ups, settings
     LevelLoader.ts         loads and caches levels
     Session.ts             one play-through: movement, collisions, crossings, respawns, hints
-    TrafficSystem.ts       draws vehicles, traffic lights, near misses, horns
+    TrafficSystem.ts       draws vehicles and animals, traffic lights, railway crossings, near misses, horns
     PlayerController.ts    the character, hops and animation
-    LevelView.ts           ground, tiles, street props, buildings, collectibles
+    LevelView.ts           ground, tiles, railways, country lanes, street props, buildings, collectibles
+    Victory.ts             the rooftop climb after the finish line
     SceneRig.ts            renderer, camera follow, shake, Peek zoom, lighting themes
     Effects.ts             pooled particles: confetti, trails, hit effects, footprints
     Input.ts               keyboard, swipe and on-screen buttons
-  render/                  procedural low-poly model builders (characters, vehicles, props, buildings)
+  render/                  procedural low-poly model builders (characters, vehicles, animals, trains, props, buildings)
   services/
     SaveService.ts         SaveService interface + localStorage implementation
     EconomyService.ts      the only code that changes points
@@ -198,6 +213,7 @@ Change `src/config/gameConfig.json`. No code changes are needed for:
 - when each puzzle mechanic is introduced and how often it appears afterwards
 - hint prices and durations, power-up strength, store items and prices
 - gem values and placement (`collectibles`)
+- cows, deer and trains: speeds, gaps, train length, warning time, banner text and rotation (`roadThemes`)
 - star rules, daily rewards, achievement goals, endless mode difficulty
 
 Run `npm run validate` after changing balance numbers.

@@ -8,7 +8,7 @@ import { canMove, solve, type PlanNode } from '../sim/planner';
 import {
   bargeAt, bargeSlide, bargeSteps, carAt, hazardActive, isLaneRed, LevelIndex,
 } from '../sim/traffic';
-import { DIRS, isSafeRow, type ButtonRuntime, type Dir, type GemDef, type Level } from '../sim/types';
+import { DIRS, isSafeRow, type ButtonRuntime, type Dir, type GemDef, type Level, type VehicleType } from '../sim/types';
 import { colX, groundY, rowZ } from './coords';
 import type { Effects } from './Effects';
 import { LevelView } from './LevelView';
@@ -16,6 +16,7 @@ import { Avatar, PlayerController } from './PlayerController';
 import type { SceneRig } from './SceneRig';
 import { TrafficSystem } from './TrafficSystem';
 import { themeFor } from './coords';
+import { pickRooftop, Victory } from './Victory';
 
 export type HitKind = 'car' | 'water' | 'hazard';
 
@@ -23,9 +24,14 @@ export interface RunResult { level: Level; time: number; hits: number; stars: nu
 
 export interface SessionHooks {
   cross(points: number, at: THREE.Vector3): void;
-  hit(kind: HitKind, shielded: boolean, at: THREE.Vector3): void;
+  hit(kind: HitKind, shielded: boolean, at: THREE.Vector3, vehicle?: VehicleType): void;
   nearMiss(pan: number): void;
-  honk(): void;
+  honk(vehicle: VehicleType): void;
+  trainBell(): void;
+  /** The climber reached the roof. */
+  victory(at: THREE.Vector3): void;
+  /** The finish celebration is over. */
+  victoryDone(): void;
   hop(): void;
   bump(): void;
   key(): void;
@@ -122,6 +128,7 @@ export class Session {
   private replanTimer = 0;
   private tutorialArrow: THREE.Mesh | null = null;
   private nearMissCooldown = 0;
+  private victory: Victory | null = null;
   readonly playerPos = new THREE.Vector3();
   /** Gems picked up in this run. */
   readonly gotGems = new Set<number>();
@@ -132,7 +139,7 @@ export class Session {
     level: Level,
     public look: Look,
     private hooks: SessionHooks,
-    private opts: { tutorial: boolean; colorblind: boolean; endless?: EndlessGenerator; pastGems?: Set<number> },
+    private opts: { tutorial: boolean; colorblind: boolean; endless?: EndlessGenerator; pastGems?: Set<number>; reducedMotion?: boolean },
   ) {
     this.level = level;
     this.idx = opts.endless ? opts.endless.index : new LevelIndex(level);
@@ -154,6 +161,9 @@ export class Session {
       this.view.addWavers(ch);
     }
     this.traffic.addLanes(level.lanes);
+    this.traffic.onWarn = (row) => {
+      if (!this.complete && !this.over && Math.abs(row - this.player.r) <= 8) this.hooks.trainBell();
+    };
 
     this.root.add(this.view.root, this.traffic.root, this.player.avatar.root);
     rig.applyTheme(theme);
@@ -255,8 +265,24 @@ export class Session {
       this.ghost = null;
     }
     this.updateArrow(realDt);
-    this.updatePlayerPos(realDt);
+    if (this.victory) this.tickVictory(realDt);
+    else this.updatePlayerPos(realDt);
     this.updateWorld(realDt);
+  }
+
+  /** True while the finish climb is still playing. */
+  get celebrating(): boolean {
+    return !!this.victory && !this.victory.done;
+  }
+
+  private tickVictory(dt: number): void {
+    const ev = this.victory!.update(dt, this.player.avatar);
+    this.player.avatar.root.visible = true;
+    this.playerPos.copy(this.player.avatar.root.position);
+    if (ev === 'cheer') {
+      this.fx.celebrate(this.look.celebFx, this.playerPos.x, this.playerPos.y, this.playerPos.z);
+      this.hooks.victory(this.playerPos.clone());
+    } else if (ev === 'done') this.hooks.victoryDone();
   }
 
   private carry(): void {
@@ -285,8 +311,9 @@ export class Session {
     const p = this.player;
     const row = p.collRow;
     const kind = this.level.rows[row]?.kind;
-    if (kind === 'road' && carAt(this.level, this.idx, row, p.collX, this.clock, this.btn, RAD)) {
-      this.hit('car');
+    const v = kind === 'road' ? carAt(this.level, this.idx, row, p.collX, this.clock, this.btn, RAD) : null;
+    if (v) {
+      this.hit('car', v.type);
       return;
     }
     if (!p.hopping) {
@@ -350,14 +377,14 @@ export class Session {
     if (byPlayer || this.ghost) this.hooks.button();
   }
 
-  private hit(kind: HitKind): void {
+  private hit(kind: HitKind, vehicle?: VehicleType): void {
     const p = this.player;
     if (this.shield) {
       this.shield = false;
       this.invuln = CONFIG.player.shieldInvulnerability;
       this.fx.setShield(false);
       this.fx.pop(this.playerPos.x, this.playerPos.y + 0.5, this.playerPos.z, '#56B4E9');
-      this.hooks.hit(kind, true, this.playerPos.clone());
+      this.hooks.hit(kind, true, this.playerPos.clone(), vehicle);
       if (kind === 'water') {
         // A shield cannot keep you afloat: put you back on the last safe tile.
         p.reset(this.lastSafe.c, this.lastSafe.r);
@@ -381,7 +408,7 @@ export class Session {
       this.fx.setDizzy(true);
     }
     this.arrowPlan = null;
-    this.hooks.hit(kind, false, this.playerPos.clone());
+    this.hooks.hit(kind, false, this.playerPos.clone(), vehicle);
   }
 
   private respawn(): void {
@@ -400,6 +427,11 @@ export class Session {
     if (this.hits === 0 && t <= par) stars = 3;
     else if (this.hits <= CONFIG.stars.hitsForTwo && t <= par * CONFIG.stars.parSlackForTwo) stars = 2;
     this.fx.celebrate(this.look.celebFx, this.playerPos.x, this.playerPos.y, this.playerPos.z);
+    const roof = this.opts.reducedMotion ? null : pickRooftop(this.view.rooftops, this.playerPos.x);
+    if (roof) {
+      this.victory = new Victory(this.playerPos, roof);
+      this.root.add(this.victory.root);
+    }
     this.hooks.complete({ level: this.level, time: t, hits: this.hits, stars, crossings: this.crossings, gems: this.gotGems.size, gemTotal: this.level.gems.length });
   }
 
@@ -558,15 +590,17 @@ export class Session {
     }
     if (!this.dead && !this.complete && this.level.rows[p.r]?.kind === 'road' && !p.hopping) {
       const lane = this.idx.laneByRow[p.r];
-      if (!(lane && isLaneRed(lane, this.clock, this.btn)) && this.traffic.shouldHonk(this.clock, dt, this.btn, { x: p.c, row: p.r })) this.hooks.honk();
+      const honk = lane && isLaneRed(lane, this.clock, this.btn) ? null : this.traffic.shouldHonk(this.clock, dt, this.btn, { x: p.c, row: p.r });
+      if (honk) this.hooks.honk(honk);
     }
     this.fx.update(dt, this.playerPos);
-    this.rig.follow(this.playerPos.x, this.playerPos.z);
+    this.rig.follow(this.playerPos.x, this.playerPos.z, this.victory ? this.playerPos.y : 0);
   }
 
   /** Keeps the traffic animating behind menus without gameplay. */
   idle(dt: number): void {
     this.clock += dt;
+    if (this.victory) this.tickVictory(dt);
     this.updateWorld(dt);
   }
 

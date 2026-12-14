@@ -7,9 +7,10 @@ import { CONFIG, worldForLevel, type Range, type WorldDef } from './config';
 import { planDuration, reachableTiles, solve, staticReachable } from './planner';
 import { hashInt, hashString, Rng } from './rng';
 import { LevelIndex } from './traffic';
-import { isSafeRow, type BlockStyle, type Dir, type GemDef, type LaneDef, type Level, type RowDef, type Tile, type VehicleDef, type VehicleType } from './types';
+import { isSafeRow, type BlockStyle, type Dir, type GemDef, type LaneDef, type Level, type RoadTraffic, type RowDef, type Tile, type VehicleDef, type VehicleType } from './types';
 
 const T = CONFIG.mechanicTuning;
+const RT = CONFIG.roadThemes;
 
 interface BuildSpec {
   id: string;
@@ -21,6 +22,8 @@ interface BuildSpec {
   /** Levels into the world, used for speed growth. */
   index: number;
   mechanics: string[];
+  /** Cows, deer or trains on some roads, or plain cars. */
+  featured: RoadTraffic;
   seed: number;
 }
 
@@ -47,12 +50,19 @@ class Builder {
     const start = rng.range(0, lane.loop);
     let cursor = 0;
     for (;;) {
-      const type = rng.weighted(mix) as Exclude<VehicleType, 'barge'>;
+      const type = rng.weighted(mix) as Exclude<VehicleType, 'barge' | 'train'>;
       const len = CONFIG.traffic.vehicles[type].len;
       if (cursor + len + gap[0] > lane.loop) break;
       lane.vehicles.push({ id: this.vid++, type, len, offset: (start + cursor + len / 2) % lane.loop, color: vehicleColor(rng, type) });
       cursor += len + rng.range(gap[0], gap[1]);
     }
+  }
+
+  /** One train per track. The longer loop keeps trains rare enough to read. */
+  fillTrain(lane: LaneDef): void {
+    const rng = this.rng;
+    const len = RT.train.locoLen + rng.int(RT.train.cars[0], RT.train.cars[1]) * RT.train.carLen;
+    lane.vehicles.push({ id: this.vid++, type: 'train', len, offset: rng.range(0, lane.loop), color: rng.pick(RT.train.colors) });
   }
 
   fillRiver(lane: LaneDef): void {
@@ -79,6 +89,8 @@ function vehicleColor(rng: Rng, type: VehicleType): string {
   if (type === 'sports') return rng.pick(t.sportsColors);
   if (type === 'bus') return rng.pick(t.busColors);
   if (type === 'truck') return rng.pick(t.truckColors);
+  if (type === 'cow') return rng.pick(RT.cows.colors);
+  if (type === 'deer') return rng.pick(RT.deer.colors);
   return rng.pick(t.carColors);
 }
 
@@ -112,6 +124,15 @@ function buildCandidate(spec: BuildSpec, attempt: number, relax: number): Level 
   const roadChoices = [...Array(roadCount).keys()].filter((i) => i !== riverRoad);
   const buttonRoad = has('buttons') && roadChoices.length ? rng.pick(roadChoices) : -1;
 
+  // The featured kind takes over about half the roads. Trains skip the button road.
+  const roadStyle: RoadTraffic[] = Array.from({ length: roadCount }, () => 'cars');
+  if (spec.featured !== 'cars') {
+    const styleRng = new Rng(hashInt(spec.seed ^ 0x6c8e9cf5) + attempt);
+    const eligible = roadChoices.filter((i) => spec.featured !== 'train' || i !== buttonRoad);
+    const k = Math.max(1, Math.round(eligible.length * RT.share));
+    for (const i of styleRng.shuffle(eligible.slice()).slice(0, k)) roadStyle[i] = spec.featured;
+  }
+
   // Start sidewalk.
   b.addRow({ kind: 'sidewalk', zone: 0 });
   const startC = Math.floor(W / 2);
@@ -134,7 +155,23 @@ function buildCandidate(spec: BuildSpec, attempt: number, relax: number): Level 
         b.lanes.push(lane);
         dir = (dir * -1) as 1 | -1;
       }
+    } else if (roadStyle[i] === 'train') {
+      // Railway: one or two tracks, a fast train on each, no lights or lane changes.
+      const n = rng.int(RT.train.tracks[0], RT.train.tracks[1]);
+      const dir0: 1 | -1 = rng.chance(0.5) ? 1 : -1;
+      const speed = Math.min(maxSpeed, Math.max(RT.train.minSpeed * Math.pow(CONFIG.difficulty.relaxSpeedFactor, relax), baseSpeed * RT.train.speedFactor));
+      for (let j = 0; j < n; j++) {
+        const row = b.addRow({ kind: 'road', zone: i, road: i, traffic: 'train' });
+        const lane: LaneDef = {
+          id: b.lanes.length, row, road: i, kind: 'traffic', dir: j % 2 ? ((dir0 * -1) as 1 | -1) : dir0,
+          speed: Math.min(maxSpeed, speed * rng.range(0.95, 1.05)), loop: RT.train.loop, vehicles: [],
+        };
+        b.fillTrain(lane);
+        b.lanes.push(lane);
+      }
     } else {
+      const style = roadStyle[i];
+      const animal = style === 'cows' || style === 'deer' ? RT[style] : null;
       const early = spec.mode === 'campaign' && spec.index < 2;
       const laneCount = early ? w.lanes[0] : rng.int(w.lanes[0], w.lanes[1]);
       const closedLane = has('barriers') && laneCount >= 3 && rng.chance(T.closedLaneChance) ? rng.int(1, laneCount - 2) : -1;
@@ -142,7 +179,7 @@ function buildCandidate(spec: BuildSpec, attempt: number, relax: number): Level 
       const split = Math.ceil(laneCount / 2);
       const roadLanes: LaneDef[] = [];
       for (let j = 0; j < laneCount; j++) {
-        const row = b.addRow({ kind: 'road', zone: i, road: i, closed: j === closedLane || undefined });
+        const row = b.addRow({ kind: 'road', zone: i, road: i, closed: j === closedLane || undefined, traffic: animal ? style : undefined });
         if (j === closedLane) {
           // Construction: a closed lane full of cones. Walkable, no traffic.
           for (let c = 0; c < W; c++) if (rng.chance(0.45)) b.tiles[row][c] = { kind: 'blocked', style: 'cone' };
@@ -152,7 +189,11 @@ function buildCandidate(spec: BuildSpec, attempt: number, relax: number): Level 
         let speed = baseSpeed * rng.range(0.88, 1.12);
         let gap: Range = [w.gap[0] + gapBonus, w.gap[1] + gapBonus];
         let mix = w.mix;
-        if (w.sportsLaneChance && rng.chance(w.sportsLaneChance)) {
+        if (animal) {
+          mix = animal.mix;
+          speed *= animal.speedFactor;
+          gap = [gap[0] * animal.gapFactor, gap[1] * animal.gapFactor];
+        } else if (w.sportsLaneChance && rng.chance(w.sportsLaneChance)) {
           mix = { sports: 1 };
           speed *= 1.3;
           gap = [gap[0] + 1, gap[1] + 1.5];
@@ -172,7 +213,7 @@ function buildCandidate(spec: BuildSpec, attempt: number, relax: number): Level 
         roadLanes.push(lane);
       }
       // Lane changers: adjacent same-direction lanes swap one lane's cars between them.
-      if (has('weave') && i !== buttonRoad) {
+      if (has('weave') && i !== buttonRoad && !animal) {
         for (let j = 0; j + 1 < roadLanes.length; j++) {
           const A = roadLanes[j], B = roadLanes[j + 1];
           if (A.dir !== B.dir || A.light || B.light || B.row !== A.row + 1 || A.vehicles.some((v) => v.weave)) continue;
@@ -309,10 +350,23 @@ function buildCandidate(spec: BuildSpec, attempt: number, relax: number): Level 
     buttons: b.buttons,
     gems: [],
     mechanics,
+    featured: roadStyle.includes(spec.featured) ? spec.featured : 'cars',
     parTime: 0,
     solutionTime: 0,
     seed: spec.seed,
   };
+}
+
+/**
+ * Campaign twist: level 1 and mechanic intro levels keep plain cars so the new
+ * idea gets the stage. Every other level takes the next kind in the cycle.
+ */
+function featuredFor(n: number): RoadTraffic {
+  const intros = new Set(CONFIG.mechanics.map((m) => m.introLevel));
+  if (n < RT.fromLevel || intros.has(n)) return 'cars';
+  let k = 0;
+  for (let m = RT.fromLevel; m < n; m++) if (!intros.has(m)) k++;
+  return RT.cycle[k % RT.cycle.length];
 }
 
 /**
@@ -386,7 +440,7 @@ export function generateCampaignLevel(n: number): GeneratedLevel {
   const index = n - world.levels[0];
   const seed = hashInt(n * 7919 + CONFIG.seedSalt);
   const mechanics = pickMechanics(n, world, new Rng(seed ^ 0x5bd1e995));
-  return finalize({ id: `L${n}`, number: n, mode: 'campaign', world, progress: Math.min(1, index / span), index, mechanics, seed });
+  return finalize({ id: `L${n}`, number: n, mode: 'campaign', world, progress: Math.min(1, index / span), index, mechanics, featured: featuredFor(n), seed });
 }
 
 /** Same level for every player on a given day (seeded by the date). */
@@ -399,7 +453,8 @@ export function generateDailyLevel(dateKey: string): GeneratedLevel {
   const mechanics = rng.shuffle(pool).slice(0, rng.int(2, 3));
   const span = Math.max(1, world.levels[1] - world.levels[0]);
   const index = Math.min(span, n - world.levels[0]);
-  return finalize({ id: `daily-${dateKey}`, number: n, mode: 'daily', world, progress: index / span, index, mechanics, seed });
+  const featured = rng.pick(RT.cycle);
+  return finalize({ id: `daily-${dateKey}`, number: n, mode: 'daily', world, progress: index / span, index, mechanics, featured, seed });
 }
 
 // ---------------------------------------------------------------------------
@@ -419,7 +474,7 @@ export class EndlessGenerator {
       id: 'endless', number: 0, mode: 'endless', world: 2, theme: 'noon', night: false,
       width: W, margin: CONFIG.grid.offscreenMargin, rows: [], tiles: [], lanes: [],
       start: { c: Math.floor(W / 2), r: 0 }, goalRow: Number.MAX_SAFE_INTEGER, roadCount: 0,
-      hasKey: false, buttons: [], gems: [], mechanics: [], parTime: 0, solutionTime: 0, seed,
+      hasKey: false, buttons: [], gems: [], mechanics: [], featured: 'cars', parTime: 0, solutionTime: 0, seed,
     };
     this.level.rows.push({ kind: 'sidewalk', zone: 0 });
     this.level.tiles.push(Array.from({ length: W }, () => ({ kind: 'open' }) as Tile));
@@ -447,7 +502,10 @@ export class EndlessGenerator {
       const rng = this.rng;
       const b = new Builder(rng);
       b.vid = 100000 + d * 100;
-      const laneCount = rng.int(E.lanes[0], maxLanes);
+      const style: RoadTraffic = d < RT.endlessFrom ? 'cars' : (rng.weighted(RT.endless) as RoadTraffic);
+      const train = style === 'train';
+      const animal = style === 'cows' || style === 'deer' ? RT[style] : null;
+      const laneCount = train ? rng.int(RT.train.tracks[0], RT.train.tracks[1]) : rng.int(E.lanes[0], maxLanes);
       const firstDir: 1 | -1 = rng.chance(0.5) ? 1 : -1;
       const roadIdx = d;
       const baseRow = lvl.rows.length;
@@ -455,15 +513,20 @@ export class EndlessGenerator {
       const rows: RowDef[] = [];
       const tiles: Tile[][] = [];
       for (let j = 0; j < laneCount; j++) {
-        rows.push({ kind: 'road', zone: d, road: roadIdx });
+        rows.push({ kind: 'road', zone: d, road: roadIdx, traffic: style === 'cars' ? undefined : style });
         tiles.push(Array.from({ length: W }, () => ({ kind: 'open' }) as Tile));
+        const slow = 1 + tries * -0.05;
         const lane: LaneDef = {
           id: 10000 + d * 10 + j, row: baseRow + j, road: roadIdx, kind: 'traffic',
           dir: j < Math.ceil(laneCount / 2) ? firstDir : ((firstDir * -1) as 1 | -1),
-          speed: Math.min(CONFIG.traffic.maxSpeed, speed * rng.range(0.88, 1.12) * (1 + tries * -0.05)),
-          loop: b.loop, vehicles: [],
+          speed: train
+            ? Math.min(CONFIG.traffic.maxSpeed, Math.max(RT.train.minSpeed, speed * RT.train.speedFactor) * slow)
+            : Math.min(CONFIG.traffic.maxSpeed, speed * rng.range(0.88, 1.12) * slow * (animal ? animal.speedFactor : 1)),
+          loop: train ? RT.train.loop : b.loop, vehicles: [],
         };
-        b.fillLane(lane, [world.gap[0] + tries * 0.4, world.gap[1] + tries * 0.4], world.mix);
+        const f = animal ? animal.gapFactor : 1;
+        if (train) b.fillTrain(lane);
+        else b.fillLane(lane, [(world.gap[0] + tries * 0.4) * f, (world.gap[1] + tries * 0.4) * f], animal ? animal.mix : world.mix);
         lanes.push(lane);
       }
       rows.push({ kind: 'median', zone: d + 1 });

@@ -7,7 +7,7 @@ import { CONFIG } from '../sim/config';
 import {
   bargeLeftLoop, bargeSlide, isLaneRed, laneEff, lightState, vehicleX, weaveState,
 } from '../sim/traffic';
-import type { ButtonRuntime, LaneDef, Level, VehicleDef } from '../sim/types';
+import type { ButtonRuntime, LaneDef, Level, VehicleDef, VehicleType } from '../sim/types';
 import { GeoBuilder, MATERIALS } from '../render/GeoBuilder';
 import { buildBeam, buildVehicle, pair } from '../render/models';
 import { colX, ROAD_Y, rowZ } from './coords';
@@ -21,6 +21,12 @@ interface VehicleView {
 }
 
 interface SignalView { lane: LaneDef; dots: THREE.Mesh; mat: THREE.MeshBasicMaterial; heads: THREE.MeshBasicMaterial[] }
+
+/** Railway crossing: lamps that flash while a train is near, one set per railway road. */
+interface CrossingView { road: number; lanes: LaneDef[]; row: number; lamps: [THREE.MeshBasicMaterial, THREE.MeshBasicMaterial]; warn: boolean }
+
+const isAnimal = (t: VehicleType): boolean => t === 'cow' || t === 'deer';
+const lampGeo = new THREE.SphereGeometry(0.085, 10, 8);
 
 const geoCache = new Map<string, { lit: THREE.BufferGeometry | null; glow: THREE.BufferGeometry | null }>();
 const beamGeoCache = new Map<number, THREE.BufferGeometry>();
@@ -45,8 +51,11 @@ export class TrafficSystem {
   root = new THREE.Group();
   private views: VehicleView[] = [];
   private signals: SignalView[] = [];
+  private crossings: CrossingView[] = [];
   private builtLanes = new Set<number>();
   private hornTimer = 0;
+  /** Called when a crossing starts flashing, with the lowest row of that railway. */
+  onWarn: (row: number) => void = () => {};
 
   constructor(public level: Level, private night: boolean) {}
 
@@ -56,7 +65,46 @@ export class TrafficSystem {
       this.builtLanes.add(lane.id);
       for (const v of lane.vehicles) this.views.push(this.makeView(lane, v));
       if (lane.light || lane.buttonId !== undefined) this.signals.push(this.makeSignal(lane));
+      if (lane.vehicles[0]?.type === 'train') {
+        const c = this.crossings.find((x) => x.road === lane.road) ?? this.makeCrossing(lane);
+        if (!c.lanes.includes(lane)) c.lanes.push(lane);
+      }
     }
+  }
+
+  private makeCrossing(lane: LaneDef): CrossingView {
+    const rows = this.level.lanes.filter((l) => l.road === lane.road && l.kind === 'traffic').map((l) => l.row);
+    const lo = Math.min(...rows), hi = Math.max(...rows);
+    const half = this.level.width / 2;
+    const a = new THREE.MeshBasicMaterial({ color: '#3A1010' });
+    const b = new THREE.MeshBasicMaterial({ color: '#3A1010' });
+    for (const s of [-1, 1]) {
+      for (const z of [rowZ(lo) + 0.65, rowZ(hi) - 0.65]) {
+        const facing = z > rowZ(lo) ? 0.1 : -0.1;
+        for (const [k, m] of [[-1, a], [1, b]] as const) {
+          const lamp = new THREE.Mesh(lampGeo, m);
+          lamp.position.set(s * (half + 0.6) + k * 0.2, 1.09, z + facing);
+          this.root.add(lamp);
+        }
+      }
+    }
+    const c: CrossingView = { road: lane.road, lanes: [], row: lo, lamps: [a, b], warn: false };
+    this.crossings.push(c);
+    return c;
+  }
+
+  /** True while a train is on the visible stretch or due within the warning time. */
+  private trainNear(lane: LaneDef, t: number): boolean {
+    const v = lane.vehicles[0];
+    const x = vehicleX(this.level, lane, v, t);
+    const lead = lane.speed * CONFIG.roadThemes.train.warnSeconds;
+    const lo = -3 - (lane.dir === 1 ? lead : 0);
+    const hi = this.level.width + 2 + (lane.dir === -1 ? lead : 0);
+    for (const k of [-1, 0, 1]) {
+      const cx = x + k * lane.loop;
+      if (cx + v.len / 2 > lo && cx - v.len / 2 < hi) return true;
+    }
+    return false;
   }
 
   private makeView(lane: LaneDef, v: VehicleDef): VehicleView {
@@ -69,7 +117,7 @@ export class TrafficSystem {
       body.add(m);
     }
     if (g.glow) body.add(new THREE.Mesh(g.glow, MATERIALS.glow));
-    if (this.night && v.type !== 'barge') {
+    if (this.night && v.type !== 'barge' && !isAnimal(v.type)) {
       let bg = beamGeoCache.get(v.len);
       if (!bg) {
         const b = new GeoBuilder();
@@ -167,6 +215,19 @@ export class TrafficSystem {
       }
       obj.position.set(colX(lvl, 0) + x, ROAD_Y, z);
       obj.rotation.y = yaw;
+      if (isAnimal(v.type)) {
+        // Walk cycle driven by distance travelled, so animals stand still at a red light.
+        const body = obj.children[0];
+        const amp = isLaneRed(lane, t, btn) ? 0 : 1;
+        const ph = x * lane.dir * (v.type === 'deer' ? 2.6 : 4) + v.id;
+        if (v.type === 'deer') {
+          body.position.y = Math.abs(Math.sin(ph)) * 0.3 * amp;
+          body.rotation.z = Math.sin(2 * ph) * 0.12 * amp;
+        } else {
+          body.position.y = Math.abs(Math.sin(ph)) * 0.03 * amp;
+          body.rotation.x = Math.sin(ph) * 0.06 * amp;
+        }
+      }
 
       // Near miss: a vehicle passes within reach while you stand in the next row.
       if (player.alive) {
@@ -175,6 +236,15 @@ export class TrafficSystem {
         if (close && !view.near) misses.push({ v, x: colX(lvl, 0) + x, z });
         view.near = close;
       }
+    }
+
+    for (const c of this.crossings) {
+      const warn = c.lanes.some((l) => this.trainNear(l, t));
+      if (warn && !c.warn) this.onWarn(c.row);
+      c.warn = warn;
+      const on = Math.floor(t * 3) % 2 === 0;
+      c.lamps[0].color.set(warn && on ? '#FF3B30' : '#3A1010');
+      c.lamps[1].color.set(warn && !on ? '#FF3B30' : '#3A1010');
     }
 
     for (const s of this.signals) {
@@ -193,10 +263,10 @@ export class TrafficSystem {
     return misses;
   }
 
-  /** True when a moving car in the player's row is heading at them and close. */
-  shouldHonk(t: number, dt: number, btn: ButtonRuntime | null, player: { x: number; row: number }): boolean {
+  /** The vehicle type heading at the player in their row and close, or null. */
+  shouldHonk(t: number, dt: number, btn: ButtonRuntime | null, player: { x: number; row: number }): VehicleType | null {
     this.hornTimer -= dt;
-    if (this.hornTimer > 0) return false;
+    if (this.hornTimer > 0) return null;
     for (const view of this.views) {
       const { lane, v } = view;
       if (lane.kind !== 'traffic' || isLaneRed(lane, t, btn)) continue;
@@ -204,17 +274,18 @@ export class TrafficSystem {
       if (!inRow) continue;
       const x = vehicleX(this.level, lane, v, laneEff(lane, t, btn));
       const ahead = (player.x - x) * lane.dir;
-      if (ahead > v.len / 2 && ahead < CONFIG.traffic.hornDistance) {
+      const reach = CONFIG.traffic.hornDistance * (v.type === 'train' ? 3 : 1);
+      if (ahead > v.len / 2 && ahead < reach) {
         this.hornTimer = CONFIG.traffic.hornCooldown;
-        return true;
+        return v.type;
       }
     }
-    return false;
+    return null;
   }
 
   dispose(): void {
     // Vehicle geometry is cached across levels, so only dispose the rest.
-    const keep = new Set<THREE.BufferGeometry>([blinkGeo, ...beamGeoCache.values()]);
+    const keep = new Set<THREE.BufferGeometry>([blinkGeo, lampGeo, ...beamGeoCache.values()]);
     for (const g of geoCache.values()) {
       if (g.lit) keep.add(g.lit);
       if (g.glow) keep.add(g.glow);
@@ -226,5 +297,6 @@ export class TrafficSystem {
     this.root.clear();
     this.views = [];
     this.signals = [];
+    this.crossings = [];
   }
 }

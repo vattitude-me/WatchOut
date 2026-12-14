@@ -11,7 +11,8 @@ export interface Settings {
   sfx: number;
   colorblind: boolean;
   reducedMotion: boolean;
-  dpad: 'auto' | 'on' | 'off';
+  /** On-screen arrows. Off by default: swiping is the main touch control. */
+  dpad: 'on' | 'off';
   quality: 'high' | 'low';
 }
 
@@ -58,7 +59,7 @@ export function defaultSave(): SaveData {
     inventory: { peek: 1, arrow: 0, ghost: 0, shield: 0, slowmo: 0 },
     owned: ['skin_kid', 'hat_none', 'trail_none', 'hit_stars', 'celeb_confetti'],
     equipped: { skin: 'skin_kid', hat: 'hat_none', trail: 'trail_none', hitFx: 'hit_stars', celebFx: 'celeb_confetti' },
-    settings: { music: 0.6, sfx: 0.8, colorblind: false, reducedMotion: false, dpad: 'auto', quality: 'high' },
+    settings: { music: 0.6, sfx: 0.8, colorblind: false, reducedMotion: false, dpad: 'off', quality: 'high' },
     stats: { crossings: 0, hits: 0, hintsUsed: 0, nearMisses: 0, endlessBest: 0, dailyCleared: 0, bestStreak: 0, levelsCleared: 0, gemsCollected: 0 },
     achievements: [],
     daily: { lastClaim: '', streak: 0, best: {} },
@@ -84,6 +85,8 @@ function migrate(raw: Partial<SaveData>): SaveData {
   out.points = Math.max(0, Math.floor(Number(out.points) || 0));
   for (const k of Object.keys(out.inventory) as InventoryKey[]) out.inventory[k] = Math.max(0, Math.floor(out.inventory[k] || 0));
   out.owned = Array.from(new Set([...d.owned, ...(out.owned ?? [])]));
+  // Older saves used 'auto' (arrows on touch screens). Swipes are now the default.
+  if (out.settings.dpad !== 'on') out.settings.dpad = 'off';
   return out;
 }
 

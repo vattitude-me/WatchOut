@@ -21,7 +21,12 @@ export interface RowDef {
   road?: number;
   /** Set on the closed construction lane of a road (no traffic, walkable, cones). */
   closed?: boolean;
+  /** What crosses this road row. Missing means ordinary cars. */
+  traffic?: RoadTraffic;
 }
+
+/** What a road carries. Each level features one of the non-car kinds on some of its roads. */
+export type RoadTraffic = 'cars' | 'cows' | 'deer' | 'train';
 
 export type TileKind = 'open' | 'blocked' | 'gate' | 'key' | 'button' | 'hazard' | 'oneway';
 export type BlockStyle = 'cone' | 'barrier' | 'planter' | 'fence' | 'crate';
@@ -35,7 +40,7 @@ export interface Tile {
   style?: BlockStyle;
 }
 
-export type VehicleType = 'car' | 'taxi' | 'bus' | 'truck' | 'bike' | 'sports' | 'barge';
+export type VehicleType = 'car' | 'taxi' | 'bus' | 'truck' | 'bike' | 'sports' | 'barge' | 'cow' | 'deer' | 'train';
 
 export interface WeaveDef { rowB: number; period: number; phase: number; transition: number }
 
@@ -94,6 +99,8 @@ export interface Level {
   buttons: ButtonDef[];
   gems: GemDef[];
   mechanics: string[];
+  /** The level's twist: cows, deer or trains on some roads, or plain cars. */
+  featured: RoadTraffic;
   parTime: number;
   solutionTime: number;
   seed: number;

@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import { CONFIG, mechanicDef, worldForLevel } from '../sim/config';
-import type { Dir, GemDef, Level } from '../sim/types';
+import type { Dir, GemDef, Level, VehicleType } from '../sim/types';
 import { AchievementService } from '../services/AchievementService';
 import { AudioManager } from '../services/AudioManager';
 import { DailyService } from '../services/DailyService';
@@ -59,7 +59,12 @@ export class GameManager {
     this.input = new Input(canvas);
     this.input.onMove = (d) => this.move(d);
     this.input.onAction = (a) => this.action(a);
-    this.input.onAny = () => this.audio.unlock();
+    this.input.onAny = () => {
+      this.audio.unlock();
+      // Any key or tap during the finish climb skips straight to the results.
+      // Deferred so the same keypress does not also press a button on that screen.
+      if (this.pendingComplete && performance.now() - this.completedAt > 450) window.setTimeout(() => this.showPendingComplete(), 0);
+    };
     window.addEventListener('pointerdown', () => this.audio.unlock(), { capture: true });
     this.ui = new UIManager(uiRoot, this);
     this.applySettings();
@@ -129,6 +134,7 @@ export class GameManager {
   }
 
   private endSession(): void {
+    this.pendingComplete = null;
     this.session?.dispose();
     this.session = null;
     this.rig.attract = false;
@@ -161,6 +167,7 @@ export class GameManager {
     const pastGems = mode.kind === 'endless' ? undefined : new Set(this.profile.data.gems[level.id] ?? []);
     this.session = new Session(this.rig, this.effects, level, this.look(), this.hooks(), {
       tutorial, colorblind: this.profile.data.settings.colorblind, endless, pastGems,
+      reducedMotion: this.profile.data.settings.reducedMotion,
     });
     this.playing = true;
     this.paused = false;
@@ -313,20 +320,29 @@ export class GameManager {
     return {
       cross: noop, hit: noop, nearMiss: noop, honk: noop, hop: noop, bump: noop, key: noop,
       button: noop, gate: noop, complete: noop, endlessOver: noop, firstMove: noop, gem: noop,
+      trainBell: noop, victory: noop, victoryDone: noop,
     };
   }
 
   private hooks(): SessionHooks {
     return {
       cross: (points, at) => this.onCross(points, at),
-      hit: (kind, shielded, at) => this.onHit(kind, shielded, at),
+      hit: (kind, shielded, at, vehicle) => this.onHit(kind, shielded, at, vehicle),
       nearMiss: (pan) => {
         this.audio.whoosh(pan);
         this.rig.addShake(CONFIG.camera.shakeNearMiss);
         this.profile.data.stats.nearMisses++;
         this.ui.float('WHOOSH!', this.rig.project(this.session!.playerPos.clone().add(new THREE.Vector3(0, 1.2, 0))), 'whoosh');
       },
-      honk: () => this.audio.horn(),
+      honk: (v) => {
+        if (v === 'cow') this.audio.moo();
+        else if (v === 'deer') this.audio.snort();
+        else if (v === 'train') this.audio.trainHorn();
+        else this.audio.horn();
+      },
+      trainBell: () => this.audio.bell(),
+      victory: () => this.audio.fanfare(),
+      victoryDone: () => this.showPendingComplete(),
       hop: () => this.audio.hop(),
       bump: () => this.audio.click(),
       key: () => {
@@ -380,7 +396,7 @@ export class GameManager {
     this.checkAchievements();
   }
 
-  private onHit(kind: HitKind, shielded: boolean, at: THREE.Vector3): void {
+  private onHit(kind: HitKind, shielded: boolean, at: THREE.Vector3, vehicle?: VehicleType): void {
     if (shielded) {
       this.audio.shield();
       this.ui.float('SHIELD!', this.rig.project(at.clone().add(new THREE.Vector3(0, 1.2, 0))), 'shield');
@@ -388,10 +404,23 @@ export class GameManager {
     }
     if (kind === 'water') this.audio.splash();
     else this.audio.bonk();
+    if (vehicle === 'cow') this.audio.moo();
     this.rig.addShake(CONFIG.camera.shakeHit);
     this.profile.data.stats.hits++;
     this.profile.commit();
-    this.ui.float(kind === 'water' ? 'SPLASH!' : 'BONK!', this.rig.project(at.clone().add(new THREE.Vector3(0, 1.2, 0))), 'bonk');
+    const word = kind === 'water' ? 'SPLASH!' : vehicle === 'cow' ? 'MOO!' : vehicle === 'deer' ? 'BOING!' : vehicle === 'train' ? 'TOOT TOOT!' : 'BONK!';
+    this.ui.float(word, this.rig.project(at.clone().add(new THREE.Vector3(0, 1.2, 0))), 'bonk');
+  }
+
+  /** Results waiting for the finish climb to end (or to be skipped). */
+  private pendingComplete: CompleteInfo | null = null;
+  private completedAt = 0;
+
+  private showPendingComplete(): void {
+    const info = this.pendingComplete;
+    if (!info) return;
+    this.pendingComplete = null;
+    this.ui.showComplete(info);
   }
 
   private onComplete(r: RunResult): void {
@@ -432,7 +461,12 @@ export class GameManager {
       mode, result: r, pointsEarned: this.runPoints + starBonus, starBonus, bestTime, firstDaily,
       hasNext: mode.kind === 'campaign' && mode.n < CONFIG.levelCount,
     };
-    window.setTimeout(() => this.ui.showComplete(info), 900);
+    this.pendingComplete = info;
+    this.completedAt = performance.now();
+    // With the climb, results wait for it (with a safety timeout). Without it, a short beat.
+    window.setTimeout(() => {
+      if (this.pendingComplete === info) this.showPendingComplete();
+    }, this.session?.celebrating ? 9000 : 900);
   }
 
   private onEndlessOver(score: number): void {

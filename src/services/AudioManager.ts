@@ -340,4 +340,43 @@ export class AudioManager {
     if (!this.ready) return;
     this.tone(this.now, 600, 0.6, 'sine', 0.18, this.sfxBus, 4000, 150);
   }
+
+  moo(): void {
+    if (!this.ready) return;
+    const t = this.now;
+    this.tone(t, 135, 0.35, 'sawtooth', 0.2, this.sfxBus, 650, 185);
+    this.tone(t + 0.3, 185, 0.75, 'sawtooth', 0.2, this.sfxBus, 650, 105);
+  }
+
+  snort(): void {
+    if (!this.ready) return;
+    this.noiseHit(this.now, 0.2, 0.3, this.sfxBus, 'bandpass', 1400, 450, 2);
+  }
+
+  trainHorn(): void {
+    if (!this.ready) return;
+    const t = this.now;
+    for (const f of [277, 349, 415]) {
+      this.tone(t, f, 0.9, 'sawtooth', 0.05, this.sfxBus, 1400);
+      this.tone(t + 1.05, f, 0.45, 'sawtooth', 0.05, this.sfxBus, 1400);
+    }
+  }
+
+  /** Level crossing bell: a few quick dings. */
+  bell(): void {
+    if (!this.ready) return;
+    for (let i = 0; i < 5; i++) {
+      const t = this.now + i * 0.32;
+      this.tone(t, 1480, 0.28, 'triangle', 0.09, this.sfxBus);
+      this.tone(t, 2960, 0.12, 'sine', 0.03, this.sfxBus);
+    }
+  }
+
+  /** Rooftop "ta-da" at the end of the finish climb. */
+  fanfare(): void {
+    if (!this.ready) return;
+    const t = this.now;
+    [67, 72, 76].forEach((n, i) => this.tone(t + i * 0.09, midiHz(n), 0.16, 'square', 0.1, this.sfxBus, 4000));
+    [79, 84, 88].forEach((n) => this.tone(t + 0.3, midiHz(n), 0.9, 'triangle', 0.11, this.sfxBus));
+  }
 }

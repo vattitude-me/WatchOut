@@ -10,6 +10,7 @@ import { isSafeRow, type GemDef, type Level, type Tile } from '../sim/types';
 import { GeoBuilder, MATERIALS } from '../render/GeoBuilder';
 import * as M from '../render/models';
 import { colX, groundY, ROAD_Y, rowZ, type Theme } from './coords';
+import type { Rooftop } from './Victory';
 
 export interface ViewCtx {
   clock: number;
@@ -33,6 +34,8 @@ export class LevelView {
   root = new THREE.Group();
   chunks: Chunk[] = [];
   gateOpened = false;
+  /** Buildings beyond the goal, for the finish climb. */
+  rooftops: Rooftop[] = [];
 
   constructor(public level: Level, public theme: Theme) {}
 
@@ -78,8 +81,38 @@ export class LevelView {
           }
         }
         this.sideProps(p, rng, r, row.kind, night);
+      } else if (row.kind === 'road' && (row.traffic === 'train' || row.traffic === 'cows')) {
+        const first = !below || below.kind !== 'road' || below.road !== row.road;
+        const last = !above || above.kind !== 'road' || above.road !== row.road;
+        if (row.traffic === 'train') {
+          // Ballast, sleepers and two rails.
+          ground.box(H * 2, 0.2, 1, 0, ROAD_Y - 0.2, z, '#8C857B');
+          for (let x = -H; x < H; x += 0.55) ground.box(0.2, 0.04, 0.82, x, ROAD_Y, z, '#6B4F3A');
+          for (const s of [-1, 1]) {
+            ground.box(H * 2, 0.06, 0.07, 0, ROAD_Y + 0.03, z + s * 0.27, '#A9AFB7');
+            ground.plane(H * 2, 0.025, 0, ROAD_Y + 0.092, z + s * 0.27, '#E3E7EC');
+          }
+          for (const s of [-1, 1]) {
+            if (first) M.crossbuck(p, s * (half + 0.6), z + 0.65);
+            if (last) M.crossbuck(p, s * (half + 0.6), z - 0.65);
+          }
+        } else {
+          // Country lane: packed dirt with wheel ruts and grassy edges.
+          const dirt = '#B08D5F';
+          ground.box(H * 2, 0.2, 1, 0, ROAD_Y - 0.2, z, dirt);
+          for (const s of [-1, 1]) ground.plane(H * 2, 0.09, 0, ROAD_Y + 0.003, z + s * 0.22, M.shade(dirt, 0.86));
+          if (first) ground.plane(H * 2, 0.14, 0, ROAD_Y + 0.004, z + 0.43, th.grass);
+          if (last) ground.plane(H * 2, 0.14, 0, ROAD_Y + 0.004, z - 0.43, th.grass);
+          for (let k = 0; k < 10; k++) ground.plane(rng.range(0.1, 0.3), 0.08, rng.range(-H, H), ROAD_Y + 0.005, z + rng.range(-0.35, 0.35), M.shade(th.grass, 0.9));
+          if (first) M.animalSign(p, -(half + 0.6), z + 0.7, 'cows');
+          if (last) M.animalSign(p, half + 0.6, z - 0.7, 'cows');
+        }
       } else if (row.kind === 'road') {
         ground.box(H * 2, 0.2, 1, 0, ROAD_Y - 0.2, z, row.closed ? M.shade(th.road, 1.15) : th.road);
+        if (row.traffic === 'deer') {
+          if (!below || below.kind !== 'road' || below.road !== row.road) M.animalSign(p, -(half + 0.6), z + 0.7, 'deer');
+          if (!above || above.kind !== 'road' || above.road !== row.road) M.animalSign(p, half + 0.6, z - 0.7, 'deer');
+        }
         if (row.closed) {
           for (let x = -H; x < H; x += 1.2) ground.plane(0.5, 0.1, x, ROAD_Y + 0.004, z, '#E35B00', 0.7);
           for (const s of [-1, 1]) M.barrier(p, s * (half + 0.6), z);
@@ -261,6 +294,7 @@ export class LevelView {
         else if (style === 'school' || style === 'fire') h = rng.range(2.2, 3);
       } else if (style === 'apartment' || style === 'skyscraper') h = rng.range(2.4, 3.4);
       const cz = side === 1 ? zFront - d / 2 : zFront + d / 2;
+      if (side === 1) this.rooftops.push({ x0: x, x1: x + w, h, zFront, style });
       M.building(p, {
         x: x + w / 2, z: cz, w, d, h, style, color: rng.pick(th.buildings), faceDir: side === 1 ? 1 : -1,
         night: this.level.night, accent: rng.pick(th.accents), rand: () => rng.next(),

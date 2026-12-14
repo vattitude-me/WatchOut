@@ -199,6 +199,83 @@ export function buildVehicle(p: Pair, type: VehicleType, color: string, len: num
       lights(p, len, 0.24, w, '#E0F7FF');
       break;
     }
+    case 'cow': {
+      const spotted = color.toUpperCase() === '#F4F1EA';
+      const leg = shade(color, 0.85);
+      for (const lx of [0.3, -0.34]) for (const lz of [0.17, -0.17]) {
+        lit.box(0.12, 0.42, 0.12, lx, 0, lz, leg);
+        lit.box(0.13, 0.06, 0.13, lx, 0, lz, '#2A2420');
+      }
+      lit.box(1.0, 0.48, 0.56, -0.05, 0.42, 0, color);
+      if (spotted) {
+        lit.box(0.32, 0.26, 0.58, -0.28, 0.55, 0, '#1E1E1E');
+        lit.box(0.2, 0.2, 0.58, 0.22, 0.62, 0, '#1E1E1E');
+        lit.box(0.24, 0.03, 0.3, -0.02, 0.9, 0.08, '#1E1E1E');
+      }
+      lit.box(0.2, 0.08, 0.2, -0.25, 0.34, 0, '#F2A7B5');
+      lit.box(0.04, 0.34, 0.06, -0.57, 0.5, 0, color);
+      lit.box(0.07, 0.1, 0.09, -0.57, 0.44, 0, '#2A2420');
+      lit.box(0.34, 0.32, 0.36, 0.58, 0.6, 0, color);
+      lit.box(0.12, 0.18, 0.32, 0.79, 0.6, 0, '#F2A7B5');
+      lit.box(0.03, 0.04, 0.05, 0.86, 0.7, 0.08, '#5A3A3A');
+      lit.box(0.03, 0.04, 0.05, 0.86, 0.7, -0.08, '#5A3A3A');
+      for (const s of [1, -1]) {
+        lit.box(0.06, 0.12, 0.06, 0.55, 0.92, s * 0.15, '#EFE6CF');
+        lit.box(0.1, 0.06, 0.12, 0.52, 0.82, s * 0.24, shade(color, 0.9));
+      }
+      (night ? glow : lit).box(0.03, 0.05, 0.05, 0.76, 0.8, 0.1, night ? '#C8FF9A' : '#111');
+      (night ? glow : lit).box(0.03, 0.05, 0.05, 0.76, 0.8, -0.1, night ? '#C8FF9A' : '#111');
+      break;
+    }
+    case 'deer': {
+      const leg = shade(color, 0.8);
+      for (const lx of [0.26, -0.26]) for (const lz of [0.1, -0.1]) lit.box(0.07, 0.5, 0.07, lx, 0, lz, leg);
+      lit.box(0.75, 0.32, 0.32, -0.02, 0.48, 0, color);
+      lit.box(0.6, 0.06, 0.28, -0.02, 0.46, 0, '#EAD7B7');
+      lit.boxR(0.14, 0.38, 0.14, 0.36, 0.86, 0, color, 0, 0, -0.45);
+      lit.box(0.28, 0.18, 0.18, 0.5, 0.98, 0, color);
+      lit.box(0.06, 0.07, 0.1, 0.65, 1.0, 0, '#1E1E1E');
+      lit.box(0.1, 0.14, 0.04, -0.43, 0.68, 0, '#FFFFFF');
+      for (const s of [1, -1]) {
+        lit.box(0.06, 0.12, 0.05, 0.42, 1.14, s * 0.11, color);
+        if (color.toUpperCase() === '#A0672F') {
+          // Antlers on the darker deer.
+          lit.box(0.03, 0.28, 0.03, 0.48, 1.14, s * 0.07, '#E8DCC0');
+          lit.boxR(0.03, 0.16, 0.03, 0.53, 1.32, s * 0.12, '#E8DCC0', s * -0.7, 0, 0);
+          lit.boxR(0.03, 0.14, 0.03, 0.43, 1.3, s * 0.07, '#E8DCC0', 0, 0, 0.7);
+        }
+        (night ? glow : lit).box(0.03, 0.04, 0.04, 0.6, 1.06, s * 0.08, night ? '#C8FF9A' : '#111');
+      }
+      break;
+    }
+    case 'train': {
+      const w = 0.88;
+      const loco = 2.2;
+      const front = len / 2;
+      // Undercarriage and wheels along the whole train.
+      lit.box(len - 0.1, 0.14, w - 0.2, 0, 0.04, 0, '#2A2A2A');
+      for (let x = -len / 2 + 0.4; x < len / 2 - 0.2; x += 0.9) for (const z of [w / 2 - 0.12, -w / 2 + 0.12]) lit.cylAxis(0.13, 0.08, x, 0.14, z, 'z', '#1A1A1A', 8);
+      // Locomotive
+      lit.box(loco - 0.1, 0.78, w, front - loco / 2, 0.18, 0, color);
+      lit.box(0.75, 0.42, w, front - loco + 0.45, 0.96, 0, color);
+      lit.box(loco - 0.2, 0.06, w + 0.02, front - loco / 2, 0.62, 0, '#F0E442');
+      lit.boxR(0.3, 0.4, w - 0.1, front - 0.02, 0.26, 0, '#333', 0, 0, 0.6);
+      (night ? glow : lit).box(0.77, 0.2, w + 0.02, front - loco + 0.45, 1.12, 0, night ? '#FFE9A8' : GLASS);
+      lit.box(0.12, 0.14, 0.12, front - 0.5, 0.96, 0, '#444');
+      glow.box(0.03, 0.12, 0.18, front + 0.01, 0.66, 0, '#FFF6D5');
+      glow.box(0.03, 0.08, 0.1, -len / 2 - 0.01, 0.4, w / 2 - 0.15, '#FF3B30');
+      glow.box(0.03, 0.08, 0.1, -len / 2 - 0.01, 0.4, -w / 2 + 0.15, '#FF3B30');
+      // Carriages
+      const carLen = 2.0;
+      for (let x = front - loco - carLen / 2; x > -len / 2; x -= carLen) {
+        lit.box(carLen - 0.12, 0.85, w - 0.04, x, 0.18, 0, '#E6E6E6');
+        lit.box(carLen - 0.1, 0.06, w - 0.02, x, 1.03, 0, '#BDBDBD');
+        lit.box(carLen - 0.12, 0.08, w - 0.02, x, 0.36, 0, color);
+        const winB = night ? glow : lit;
+        for (let k = -1; k <= 1; k++) winB.box(0.42, 0.26, w, x + k * 0.58, 0.62, 0, night ? '#FFE9A8' : GLASS);
+      }
+      break;
+    }
     case 'barge': {
       const w = 0.92;
       lit.box(len - 0.08, 0.22, w, 0, -0.1, 0, '#8B5A2B');
@@ -223,6 +300,56 @@ export function buildVehicle(p: Pair, type: VehicleType, color: string, len: num
       lights(p, len, 0.3, w);
     }
   }
+}
+
+/** Yellow diamond road sign with a cow or deer silhouette. Faces +z. */
+export function animalSign(p: Pair, x: number, z: number, kind: 'cows' | 'deer', ry = 0): void {
+  const { lit } = p;
+  lit.group(x, 0, z, ry, () => {
+    lit.box(0.06, 1.2, 0.06, 0, 0, 0, '#7A828C');
+    lit.boxR(0.5, 0.5, 0.04, 0, 1.35, 0.04, '#1B1B1B', 0, 0, Math.PI / 4);
+    lit.boxR(0.44, 0.44, 0.05, 0, 1.35, 0.045, '#F0B400', 0, 0, Math.PI / 4);
+    const ink = '#1B1B1B';
+    if (kind === 'cows') {
+      lit.box(0.22, 0.1, 0.02, -0.02, 1.32, 0.08, ink);
+      lit.box(0.08, 0.08, 0.02, 0.12, 1.38, 0.08, ink);
+      for (const lx of [-0.1, 0.06]) lit.box(0.03, 0.08, 0.02, lx, 1.24, 0.08, ink);
+    } else {
+      lit.boxR(0.2, 0.07, 0.02, -0.02, 1.33, 0.08, ink, 0, 0, 0.15);
+      lit.boxR(0.04, 0.12, 0.02, 0.08, 1.41, 0.08, ink, 0, 0, -0.4);
+      lit.box(0.03, 0.12, 0.02, -0.1, 1.2, 0.08, ink);
+      lit.boxR(0.03, 0.12, 0.02, 0.06, 1.24, 0.08, ink, 0, 0, -0.5);
+      lit.box(0.02, 0.07, 0.02, 0.1, 1.46, 0.08, ink);
+      lit.box(0.06, 0.02, 0.02, 0.12, 1.5, 0.08, ink);
+    }
+  });
+}
+
+/** Railway crossing post with a white X sign. The two lamps are added by the traffic system. */
+export function crossbuck(p: Pair, x: number, z: number): void {
+  const { lit } = p;
+  lit.box(0.08, 1.75, 0.08, x, 0, z, '#E8E8E8');
+  for (let i = 0; i < 4; i++) lit.box(0.085, 0.14, 0.085, x, 0.2 + i * 0.4, z, '#D7263D');
+  for (const a of [Math.PI / 4, -Math.PI / 4]) lit.boxR(0.9, 0.13, 0.03, x, 1.62, z + 0.06, '#FFFFFF', 0, 0, a);
+  for (const a of [Math.PI / 4, -Math.PI / 4]) lit.boxR(0.92, 0.04, 0.025, x, 1.62, z + 0.05, '#D7263D', 0, 0, a);
+  lit.box(0.6, 0.1, 0.08, x, 1.04, z, '#222831');
+}
+
+/** Fire escape ladder, base at y = 0, flat against a wall facing +z. */
+export function ladder(b: GeoBuilder, h: number): void {
+  for (const s of [-1, 1]) b.box(0.05, h, 0.05, s * 0.2, 0, 0, '#C9CED6');
+  for (let y = 0.2; y < h; y += 0.28) b.box(0.4, 0.035, 0.035, 0, y, 0.01, '#AEB5BF');
+}
+
+/** Victory flag on a pole, pole base at y = 0. The cloth is a separate mesh so it can wave. */
+export function flagPole(b: GeoBuilder): void {
+  b.cyl(0.025, 0.025, 1.3, 0, 0, 0, '#E0E0E0', 6);
+  b.sphere(0.05, 0, 1.32, 0, '#F0B400', 6, 4);
+}
+export function flagCloth(b: GeoBuilder): void {
+  b.box(0.55, 0.36, 0.02, 0.28, -0.18, 0, '#F0B400');
+  b.box(0.55, 0.07, 0.025, 0.28, -0.05, 0, '#1B2A4A');
+  b.box(0.08, 0.16, 0.03, 0.28, -0.3, 0, '#1B2A4A');
 }
 
 /** Fake headlight beam: additive triangle on the road in front of the vehicle. */

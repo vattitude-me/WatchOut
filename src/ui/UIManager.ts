@@ -287,8 +287,9 @@ export class UIManager {
     const sub = mode.kind === 'endless' ? 'Score' : world ? world.name : '';
     const roads = mode.kind === 'endless' ? '' : Array.from({ length: lvl.roadCount }, (_, i) => `<i data-road="${i}"></i>`).join('');
     const touch = matchMedia('(pointer: coarse)').matches;
+    const twist = lvl.featured !== 'cars' && mode.kind !== 'endless' ? CONFIG.roadThemes.intro[lvl.featured] : null;
     const el = this.set('hud', `
-      <div class="screen hud">
+      <div class="screen hud ${this.dpadVisible() ? 'dpad-on' : ''}">
         <div class="hud-top">
           <button class="btn icon small" data-act="pause" aria-label="Pause">${ICONS.pause}<kbd>P</kbd></button>
           <div class="hud-level"><small>${esc(sub)}</small><b>${label}</b>${mode.kind === 'endless' ? '<div class="endless-score" data-score>0</div>' : `<div class="roads">${roads}</div>`}</div>
@@ -318,6 +319,7 @@ export class UIManager {
           <button data-dir="right" aria-label="Right">${ICONS.arrowRight}</button>
           <button data-dir="down" aria-label="Down">${ICONS.arrowDown}</button>
         </div>
+        ${twist && !tutorial ? `<div class="twist" aria-live="polite"><b>${esc(twist.title)}</b><span>${esc(twist.tip)}</span></div>` : ''}
         ${tutorial ? `<div class="tutorial ${touch ? 'touch' : 'keys'}">${touch ? `<div class="swipe-hand">${ICONS.hand}</div>` : `<div class="keys-art"><span class="k up">${ICONS.arrowUp}</span><span class="k">${ICONS.arrowLeft}</span><span class="k">${ICONS.arrowDown}</span><span class="k">${ICONS.arrowRight}</span></div>`}</div>` : ''}
       </div>`);
     this.on(el, 'pause', () => g.pause());
@@ -345,11 +347,12 @@ export class UIManager {
 
   private dpadVisible(): boolean {
     const m = this.game.profile.data.settings.dpad;
-    return m === 'on' || (m === 'auto' && matchMedia('(pointer: coarse)').matches);
+    return m === 'on';
   }
 
   applyDpad(): void {
     this.root.querySelector('.dpad')?.classList.toggle('hidden', !this.dpadVisible());
+    this.root.querySelector('.screen.hud')?.classList.toggle('dpad-on', this.dpadVisible());
   }
 
   frame(_dt: number): void {
@@ -626,9 +629,9 @@ export class UIManager {
           <label class="slider">${ICONS.bulb}<span>Sound effects</span><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-set="sfx"></label>
           <label class="toggle" tabindex="0"><span>Colorblind-friendly colors</span><input type="checkbox" ${s.colorblind ? 'checked' : ''} data-set="colorblind"><i></i></label>
           <label class="toggle" tabindex="0"><span>Reduced motion</span><input type="checkbox" ${s.reducedMotion ? 'checked' : ''} data-set="reducedMotion"><i></i></label>
-          <div class="choice"><span>On-screen arrows</span>${(['auto', 'on', 'off'] as const).map((v) => `<button class="chip ${s.dpad === v ? 'on' : ''}" data-act="dpad" data-v="${v}">${v === 'auto' ? 'Auto' : v === 'on' ? 'On' : 'Off'}</button>`).join('')}</div>
+          <div class="choice"><span>On-screen arrows</span>${(['off', 'on'] as const).map((v) => `<button class="chip ${s.dpad === v ? 'on' : ''}" data-act="dpad" data-v="${v}">${v === 'on' ? 'On' : 'Off'}</button>`).join('')}</div>
           <div class="choice"><span>Graphics</span>${(['high', 'low'] as const).map((v) => `<button class="chip ${s.quality === v ? 'on' : ''}" data-act="quality" data-v="${v}">${v === 'high' ? 'High' : 'Fast'}</button>`).join('')}</div>
-          <p class="fine">Move with arrow keys, WASD, swipes or the on-screen arrows. P or Esc pauses, R restarts, H opens hints. In menus, arrow keys pick a button, Enter presses it and Esc goes back.</p>
+          <p class="fine">Swipe in any direction to move, or tap to step forward. On a keyboard use the arrow keys or WASD. P or Esc pauses, R restarts, H opens hints. In menus, arrow keys pick a button, Enter presses it and Esc goes back.</p>
           <p class="fine fps" data-fps></p>
           <button class="btn danger" data-act="reset">Reset all progress</button>
         </div>
@@ -647,7 +650,7 @@ export class UIManager {
       });
     });
     this.on(el, 'dpad', (b) => {
-      s.dpad = b.dataset.v as 'auto' | 'on' | 'off';
+      s.dpad = b.dataset.v as 'on' | 'off';
       save();
       this.showSettings(back);
     });

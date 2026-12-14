@@ -51,7 +51,9 @@
       "taxi":   { "len": 1.6, "weight": 1 },
       "sports": { "len": 1.7, "weight": 1 },
       "truck":  { "len": 2.6, "weight": 1 },
-      "bus":    { "len": 3.2, "weight": 1 }
+      "bus":    { "len": 3.2, "weight": 1 },
+      "cow":    { "len": 1.45, "weight": 0 },
+      "deer":   { "len": 1.1, "weight": 0 }
     },
     "carColors": ["#E4572E", "#2E86AB", "#F3A712", "#7DCE82", "#A23B72", "#F1F1F1", "#3B3B58", "#56B4E9", "#E69F00"],
     "sportsColors": ["#D7263D", "#FFD23F", "#1B998B", "#FF6F00"],
@@ -171,6 +173,24 @@
     "endlessHeartChance": 0.35
   },
 
+  "roadThemes": {
+    "fromLevel": 2,
+    "cycle": ["cows", "train", "deer"],
+    "share": 0.5,
+    "cows": { "speedFactor": 0.6, "gapFactor": 0.75, "mix": { "cow": 1 }, "colors": ["#F4F1EA", "#F4F1EA", "#8B5A2B", "#3B2F2A"] },
+    "deer": { "speedFactor": 1.15, "gapFactor": 1.1, "mix": { "deer": 1 }, "colors": ["#A0672F", "#B5793A"] },
+    "train": {
+      "tracks": [1, 2], "speedFactor": 1.9, "minSpeed": 4.2, "cars": [2, 4], "locoLen": 2.2, "carLen": 2.0,
+      "loop": 64, "warnSeconds": 2.2, "colors": ["#D55E00", "#0072B2", "#2E7D32", "#6A1B9A"]
+    },
+    "endless": { "cars": 0.55, "cows": 0.15, "deer": 0.15, "train": 0.15 },
+    "endlessFrom": 2,
+    "intro": {
+      "cows": { "title": "Watch out for cows!", "tip": "Cows are slow, but they never stop for you." },
+      "train": { "title": "Watch out for trains!", "tip": "Lights flash before a train comes." },
+      "deer": { "title": "Watch out for deer!", "tip": "Deer are quick. Time your hop." }
+    }
+  },
   "endless": {
     "unlockLevel": 25,
     "startSpeed": 2.2,

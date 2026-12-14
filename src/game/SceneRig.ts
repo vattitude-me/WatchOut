@@ -86,8 +86,9 @@ export class SceneRig {
     this.focus.copy(this.target);
   }
 
-  follow(x: number, z: number): void {
-    this.target.set(x, 0, z);
+  /** y lifts the view, for the finish climb. */
+  follow(x: number, z: number, y = 0): void {
+    this.target.set(x, y, z);
   }
 
   addShake(amount: number): void {
@@ -148,7 +149,8 @@ export class SceneRig {
       x += Math.sin(this.orbit) * 3;
     }
 
-    this.camera.position.set(x, height, lookZ + C.lookAhead + dist);
+    const lift = this.focus.y * 0.9;
+    this.camera.position.set(x, height + lift, lookZ + C.lookAhead + dist);
     // Push fog back as the camera moves away so the scene stays clear.
     const extra = Math.hypot(height, dist) - baseDist;
     const fog = this.scene.fog as THREE.Fog | null;
@@ -156,7 +158,7 @@ export class SceneRig {
       fog.near = this.fogBase.near + extra;
       fog.far = this.fogBase.far + extra;
     }
-    this.camera.lookAt(x, 0, lookZ);
+    this.camera.lookAt(x, lift, lookZ);
     if (this.shake > 0) {
       this.camera.position.x += (Math.random() - 0.5) * this.shake;
       this.camera.position.y += (Math.random() - 0.5) * this.shake;
