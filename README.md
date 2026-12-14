@@ -2,6 +2,8 @@
 
 A 3D road-crossing puzzle game that runs in the browser. You guide a small character across busy city roads one tile at a time. Traffic follows fixed patterns, so every level is a timing puzzle with a known solution. Crossing roads earns points, and you spend them on hints, power-ups and cosmetics.
 
+Play it at **https://watchout.vattitude.ca/**. It runs on desktop and phones, with no install or account.
+
 Built with Three.js, TypeScript and Vite. It ships as a static site with no backend, no image files and no audio files: every model is built in code and every sound is synthesised at runtime.
 
 ![Title screen](docs/title.jpg)

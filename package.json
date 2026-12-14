@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "description": "A 3D road-crossing puzzle game for the browser, built with Three.js, TypeScript and Vite.",
+  "homepage": "https://watchout.vattitude.ca/",
   "keywords": [
     "game",
     "puzzle",
