@@ -2,7 +2,27 @@
   "name": "watch-out",
   "private": true,
   "version": "1.0.0",
+  "description": "A 3D road-crossing puzzle game for the browser, built with Three.js, TypeScript and Vite.",
+  "keywords": [
+    "game",
+    "puzzle",
+    "threejs",
+    "typescript",
+    "vite",
+    "webgl",
+    "browser-game"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vattitude-me/WatchOut.git"
+  },
+  "bugs": {
+    "url": "https://github.com/vattitude-me/WatchOut/issues"
+  },
   "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
